@@ -19,13 +19,19 @@ h1{font-size:clamp(42px,7.4vw,84px);max-width:11em}
 h2{font-size:clamp(32px,4.8vw,54px);max-width:13em}
 h3{font-size:21px;line-height:1.3;letter-spacing:-.01em;margin:0 0 6px}
 p{margin:0}.soft{color:var(--soft)}
-.mode{display:flex;width:max-content;margin:0 0 clamp(40px,6vw,72px) auto;padding:4px;border:0;border-radius:99px;background:var(--sky)}
+.mode{position:relative;display:flex;width:max-content;margin:0 0 clamp(40px,6vw,72px) auto;padding:4px;border:0;border-radius:99px;background:var(--sky)}
 .mode legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mode label{position:relative;cursor:pointer}
-.mode input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.mode input{position:absolute;z-index:1;inset:0;margin:0;opacity:0;cursor:pointer}
 .mode span{display:grid;place-items:center;width:48px;height:44px;border-radius:99px;color:var(--soft)}
 .mode svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.mode :checked+span{background:var(--card);color:var(--ink)}
+.mode::before{content:"";position:absolute;top:4px;left:4px;width:48px;height:44px;border-radius:99px;background:var(--card);transition:transform .4s cubic-bezier(.3,1.3,.5,1)}
+.mode:has([value=dark]:checked)::before{transform:translateX(48px)}.mode:has([value=system]:checked)::before{transform:translateX(96px)}
+.mode span{position:relative;transition:color .3s}
+.mode :checked+span{color:var(--ink)}
+.mode.used :checked+span svg{animation:turn .5s cubic-bezier(.3,1.3,.5,1)}
+@keyframes turn{from{transform:rotate(-80deg) scale(.6)}}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 .mode :focus-visible+span{outline:3px solid var(--link);outline-offset:2px}
 header{padding-top:clamp(20px,3vw,32px);padding-bottom:0}
 .lead{font-size:clamp(19px,2vw,23px);max-width:30em;margin-top:24px;color:var(--soft)}
@@ -114,7 +120,7 @@ button{flex-direction:column;gap:8px;text-align:center;padding:12px 2px;font-siz
 .pin .steps{display:grid}.pin .steps>div{grid-area:1/1;padding:0;opacity:0}
 .pin .scene{margin-inline:-12px;border-radius:24px;gap:12px;font-size:17px;line-height:1.45}.rec{padding:8px 18px}.rec div{padding:7px 0}.card{min-height:424px}
 .shot div{margin-inline:-12px;border-radius:24px;padding:24px 24px 0}}
-@media(prefers-reduced-motion:reduce){*,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition:none!important}}
 .mode[hidden]{display:none}
 </style>
 <script>try{const m=localStorage.getItem('mode');if(m==='light'||m==='dark')document.documentElement.dataset.mode=m}catch(e){}</script>
@@ -206,7 +212,14 @@ const $=i=>document.getElementById(i),root=document.documentElement,hide=(t,b=''
 nm=hide('Imogen Thackeray'),em=hide('imogen.thackeray@example.com','b');
 $('mode').hidden=false;
 $('mode').querySelector(`[value=${root.dataset.mode||'system'}]`).checked=true;
-$('mode').addEventListener('change',e=>{const m=e.target.value;if(m==='system')delete root.dataset.mode;else root.dataset.mode=m;try{localStorage.setItem('mode',m)}catch(e){}});
+$('mode').addEventListener('change',e=>{const el=e.target,m=el.value,was=getComputedStyle(root).colorScheme;
+const set=()=>{if(m==='system')delete root.dataset.mode;else root.dataset.mode=m};
+try{localStorage.setItem('mode',m)}catch(e){}
+$('mode').classList.add('used');
+const next=m==='system'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):m;
+if(next===was||!document.startViewTransition||matchMedia('(prefers-reduced-motion:reduce)').matches)return set();
+const b=el.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2,far=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+document.startViewTransition(set).ready.then(()=>root.animate({clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(${far}px at ${x}px ${y}px)`]},{duration:650,easing:'cubic-bezier(.4,0,.2,1)',pseudoElement:'::view-transition-new(root)'})).catch(()=>{})});
 const P=[
 {n:'Amara',r:'Support agent',f:[nm,em,'Ends 4862'],w:'Sees the payment, not the customer. Can open 5 of 30 payments.'},
 {n:'Ben',r:'Support agent',w:'Not Ben’s ticket, so there’s no hint it exists.'},
